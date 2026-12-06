@@ -1,7 +1,7 @@
 import Link from "next/link";
 import PostLayout from "../../components/post";
 import PostCard from "../../components/postCard";
-import { getPostsByAuthor, getUserProfile } from "../../data/api";
+import { getMyCommunities, getPostsByAuthor, getUserProfile } from "../../data/api";
 import { Suspense } from "react";
 import { getAuthToken } from "../../data/auth";
 
@@ -47,6 +47,12 @@ async function ProfileDetails({ params }: { params: Promise<{ id: string }> }) {
     getUserProfile(id),
     getPostsByAuthor(id, token),
   ]);
+  const communities =
+    isOwnProfile && token ? await getMyCommunities(token) : [];
+  const ownedCommunities = communities.filter((community) => community.role === "owner");
+  const moderatedCommunities = communities.filter(
+    (community) => community.role === "moderator",
+  );
 
   return (
     <div className="space-y-6">
@@ -93,6 +99,62 @@ async function ProfileDetails({ params }: { params: Promise<{ id: string }> }) {
           </Link>
         )}
       </section>
+
+      {isOwnProfile && (
+        <div className="grid gap-6 sm:grid-cols-2">
+          <section aria-labelledby="owned-communities-heading" className="space-y-3">
+            <h2
+              id="owned-communities-heading"
+              className="border-b border-slate-200 pb-2 text-lg font-semibold text-slate-900"
+            >
+              Communities I own
+            </h2>
+            {ownedCommunities.length > 0 ? (
+              <ul className="space-y-2">
+                {ownedCommunities.map((community) => (
+                  <li key={community.id}>
+                    <Link
+                      href={`/community/${community.id}`}
+                      className="text-blue-700 hover:underline"
+                    >
+                      {community.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-600">You don&apos;t own any communities yet.</p>
+            )}
+          </section>
+
+          <section aria-labelledby="moderated-communities-heading" className="space-y-3">
+            <h2
+              id="moderated-communities-heading"
+              className="border-b border-slate-200 pb-2 text-lg font-semibold text-slate-900"
+            >
+              Communities I moderate
+            </h2>
+            {moderatedCommunities.length > 0 ? (
+              <ul className="space-y-2">
+                {moderatedCommunities.map((community) => (
+                  <li key={community.id}>
+                    <Link
+                      href={`/community/${community.id}`}
+                      className="text-blue-700 hover:underline"
+                    >
+                      {community.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-600">
+                You don&apos;t moderate any communities yet.
+              </p>
+            )}
+          </section>
+        </div>
+      )}
 
       <section aria-labelledby="user-posts-heading" className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 pb-2">

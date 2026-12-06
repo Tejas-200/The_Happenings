@@ -13,6 +13,12 @@ export interface Post {
   mediaUrl?: string;
 }
 
+export interface PostFeedPage {
+  posts: Post[];
+  nextCursor: string;
+  hasMore: boolean;
+}
+
 const API_BASE_URL = (
   process.env.HAPPENINGS_API_URL ?? "http://localhost:8080"
 ).replace(/\/$/, "");
@@ -95,6 +101,21 @@ export async function getPosts(token: string | null): Promise<Post[]> {
     throw new Error(`Failed to fetch posts: ${response.status}`);
   }
 
+  return response.json();
+}
+
+export async function getPostFeedPage(token: string | null): Promise<PostFeedPage> {
+  if (!token) {
+    return { posts: [], nextCursor: "", hasMore: false };
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/posts/feed`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch feed: ${response.status}`);
+  }
   return response.json();
 }
 

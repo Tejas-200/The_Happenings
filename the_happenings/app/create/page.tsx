@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getMyCommunities } from "../data/api";
 import { getAuthToken } from "../data/auth";
+import CommunitySelector from "../components/communitySelector";
 
 export default async function CreatePostPage() {
   const token = await getAuthToken();
@@ -24,21 +25,7 @@ export default async function CreatePostPage() {
         </div>
       ) : (
       <form action={createPost} encType="multipart/form-data" className="flex flex-col gap-4 bg-white p-6 rounded-lg shadow border border-gray-200">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="community" className="text-sm font-bold text-gray-700">Community</label>
-          <select
-            id="community"
-            name="communityId"
-            required
-            defaultValue=""
-            className="rounded border border-gray-300 p-2 text-black"
-          >
-            <option value="" disabled>Select a community</option>
-            {communities.map((community) => (
-              <option key={community.id} value={community.id}>{community.name}</option>
-            ))}
-          </select>
-        </div>
+        <CommunitySelector communities={communities} />
 
         <div className="flex flex-col gap-1">
           <label htmlFor="post-title" className="text-sm font-bold text-gray-700">Title</label>

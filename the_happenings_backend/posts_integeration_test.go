@@ -448,3 +448,73 @@ func TestSearchOnlyReturnsPostsFromUserCommunities(t *testing.T) {
 		t.Fatalf("member search returned %+v, want the matching post", memberResults.Posts)
 	}
 }
+
+func TestListPostsPageUsesCursorAcrossPages(t *testing.T) {
+	db := setupTestDB(t)
+	suffix := time.Now().UnixNano()
+
+	var userID, communityID string
+	if err := db.QueryRow(
+		`INSERT INTO users (username, email) VALUES ($1, $2) RETURNING id`,
+		fmt.Sprintf("feedmember%d", suffix),
+		fmt.Sprintf("feedmember%d@example.com", suffix),
+	).Scan(&userID); err != nil {
+		t.Fatalf("create feed member: %v", err)
+	}
+	if err := db.QueryRow(`
+		INSERT INTO communities (name, is_private, created_by)
+		VALUES ($1, false, $2) RETURNING id
+	`, fmt.Sprintf("Feed pagination %d", suffix), userID).Scan(&communityID); err != nil {
+		t.Fatalf("create community: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.Exec(`DELETE FROM communities WHERE id = $1`, communityID)
+		_, _ = db.Exec(`DELETE FROM users WHERE id = $1`, userID)
+	})
+	if _, err := db.Exec(`
+		INSERT INTO community_members (user_id, community_id, role)
+		VALUES ($1, $2, 'owner')
+	`, userID, communityID); err != nil {
+		t.Fatalf("add community owner: %v", err)
+	}
+
+	expectedIDs := make([]string, 3)
+	now := time.Now().UTC()
+	for index := range expectedIDs {
+		createdAt := now.Add(-time.Duration(index+1) * time.Hour)
+		if err := db.QueryRow(`
+			INSERT INTO posts (user_id, community_id, title, content, created_at)
+			VALUES ($1, $2, $3, $4, $5) RETURNING id
+		`, userID, communityID, fmt.Sprintf("Feed post %d", index), "Pagination test", createdAt).
+			Scan(&expectedIDs[index]); err != nil {
+			t.Fatalf("create feed post %d: %v", index, err)
+		}
+	}
+
+	repository := NewPostgresPostRepository(db)
+	firstPage, err := repository.ListPostsPage(context.Background(), userID, nil, 2)
+	if err != nil {
+		t.Fatalf("load first feed page: %v", err)
+	}
+	if len(firstPage.Posts) != 2 || !firstPage.HasMore || firstPage.NextCursor == "" {
+		t.Fatalf("unexpected first feed page: %+v", firstPage)
+	}
+	if firstPage.Posts[0].ID != expectedIDs[0] || firstPage.Posts[1].ID != expectedIDs[1] {
+		t.Fatalf("first page IDs = %v, want %v", []string{firstPage.Posts[0].ID, firstPage.Posts[1].ID}, expectedIDs[:2])
+	}
+
+	cursor, err := decodePostCursor(firstPage.NextCursor)
+	if err != nil {
+		t.Fatalf("decode first-page cursor: %v", err)
+	}
+	secondPage, err := repository.ListPostsPage(context.Background(), userID, cursor, 2)
+	if err != nil {
+		t.Fatalf("load second feed page: %v", err)
+	}
+	if len(secondPage.Posts) != 1 || secondPage.HasMore || secondPage.NextCursor != "" {
+		t.Fatalf("unexpected second feed page: %+v", secondPage)
+	}
+	if secondPage.Posts[0].ID != expectedIDs[2] {
+		t.Fatalf("second page post ID = %s, want %s", secondPage.Posts[0].ID, expectedIDs[2])
+	}
+}

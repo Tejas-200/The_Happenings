@@ -31,30 +31,7 @@ export default async function CommunityPage({ params }: { params: Promise<{ id: 
   if (!community.isMember && !isSiteAdmin) {
     return (
       <PostLayout>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{community.name}</h1>
-          {isSiteAdmin && (
-            <form action={deleteCommunity} className="flex flex-wrap items-center gap-2">
-              <input type="hidden" name="communityId" value={community.id} />
-              <label htmlFor="delete-community-confirmation" className="sr-only">
-                Type DELETE to confirm removing this community
-              </label>
-              <input
-                id="delete-community-confirmation"
-                name="confirmation"
-                required
-                placeholder="Type DELETE to confirm"
-                className="rounded border border-gray-300 p-2 text-sm"
-              />
-              <button
-                type="submit"
-                className="text-sm font-bold text-red-600 hover:underline"
-              >
-                Delete community
-              </button>
-            </form>
-          )}
-        </div>
+        <h1 className="text-2xl font-bold">{community.name}</h1>
         {community.description && <p className="mt-1 text-gray-700">{community.description}</p>}
 
         <div className="mt-6 rounded-lg border border-gray-300 bg-gray-50 p-5 text-black">
@@ -101,7 +78,30 @@ export default async function CommunityPage({ params }: { params: Promise<{ id: 
 
   return (
     <PostLayout>
-      <h1 className="text-2xl font-bold">{community.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{community.name}</h1>
+        {isSiteAdmin && (
+          <form action={deleteCommunity} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="communityId" value={community.id} />
+            <label htmlFor="delete-community-confirmation" className="sr-only">
+              Type DELETE to confirm removing this community
+            </label>
+            <input
+              id="delete-community-confirmation"
+              name="confirmation"
+              required
+              placeholder="Type DELETE to confirm"
+              className="rounded border border-gray-300 p-2 text-sm"
+            />
+            <button
+              type="submit"
+              className="text-sm font-bold text-red-600 hover:underline"
+            >
+              Delete community
+            </button>
+          </form>
+        )}
+      </div>
       {community.description && <p className="text-gray-700">{community.description}</p>}
       <p className="mt-2 inline-flex rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-800">
         {isSiteAdmin ? "Site admin" : community.role}

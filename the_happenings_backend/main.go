@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -143,6 +144,43 @@ func getPostsHandler(repository PostRepository) http.HandlerFunc {
 		if err := json.NewEncoder(w).Encode(posts); err != nil {
 			log.Println("Failed to encode posts:", err)
 		}
+	}
+}
+
+func getPostsFeedHandler(repository PostRepository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		userID, err := getUserIDFromToken(r)
+		if err != nil {
+			writeJSONResponse(w, http.StatusOK, PostFeedPage{Posts: []Post{}})
+			return
+		}
+
+		limit := defaultFeedPageSize
+		if rawLimit := r.URL.Query().Get("limit"); rawLimit != "" {
+			parsedLimit, err := strconv.Atoi(rawLimit)
+			if err != nil || parsedLimit < 1 || parsedLimit > maxFeedPageSize {
+				writeJSONError(w, http.StatusBadRequest, "Limit must be between 1 and 50")
+				return
+			}
+			limit = parsedLimit
+		}
+
+		cursor, err := decodePostCursor(r.URL.Query().Get("cursor"))
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, "Invalid feed cursor")
+			return
+		}
+
+		page, err := repository.ListPostsPage(r.Context(), userID, cursor, limit)
+		if err != nil {
+			log.Println("Failed to load feed page:", err)
+			writeJSONError(w, http.StatusInternalServerError, "Failed to query DB")
+			return
+		}
+
+		writeJSONResponse(w, http.StatusOK, page)
 	}
 }
 
@@ -1346,6 +1384,7 @@ func main() {
 	}
 
 	http.Handle("GET /api/posts", getPostsHandler(NewPostgresPostRepository(db)))
+	http.Handle("GET /api/posts/feed", getPostsFeedHandler(NewPostgresPostRepository(db)))
 	http.Handle("POST /api/register", registerHandler(db))
 	http.Handle("POST /api/login", loginHandler(db))
 	http.Handle("POST /api/posts", createPostHandler(db))
